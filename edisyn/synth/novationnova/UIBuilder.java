@@ -1,5 +1,6 @@
 package edisyn.synth.novationnova;
 
+import edisyn.Model;
 import edisyn.Synth;
 import edisyn.gui.*;
 
@@ -131,6 +132,21 @@ class UIBuilder {
         HBox hbox2 = new HBox();
         hbox2.add(new PatchDisplay(synth, 4));
         vbox.add(hbox2);
+
+        // patch name (inspired by the Waldorf Blofeld)
+        vbox.add(new StringComponent("Patch Name", synth, NovationNova.KEY_PATCH_NAME, NovationNova.PATCH_NAME_LENGTH,
+            "Name must be up to " + NovationNova.PATCH_NAME_LENGTH + " ASCII characters.") {
+            @Override
+            public String replace(String val) {
+                return synth.revisePatchName(val);
+                }
+
+            @Override
+            public void update(String key, Model model) {
+                super.update(key, model);
+                synth.updateTitle();
+                }
+            });
         hbox.add(vbox);
 
         globalCategory.add(hbox, BorderLayout.WEST);

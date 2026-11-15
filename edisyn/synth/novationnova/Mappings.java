@@ -28,8 +28,7 @@ enum Mappings {
     // So: probably not stored within program
     // So: don't expect anything on the UI for now
     // TODO-complete:
-    //   master tune, breath sensing, arp stuff, arp user patterns,
-    //   vocoder stuff, input trim, midi clock, ...
+    //   master tune, breath sensing, arp stuff, arp user patterns, input trim, midi clock, ...
     ////
     MASTER_VOLUME(null, 97, null),
     ////

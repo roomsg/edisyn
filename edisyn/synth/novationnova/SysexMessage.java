@@ -6,24 +6,31 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * A Station Midi message.
- * This class intends to centralize all specific (to Novation A Station) Midi Sysex Message construction and parsing.
- * The definition is solely driven by A Station specification.
+ * Nova Midi Sysex message.
+ * This class intends to centralize all specific (to Novation Nova) Midi Sysex Message construction and parsing.
+ * <p>
+ * No official Nova sysex specification was found; the layout below is derived from a captured
+ * current program dump (296 bytes) of a Nova:
+ * <pre>
+ *   index  0..4  : F0 00 20 29 01   sysex start, Novation ID (3 bytes), device type (synth)
+ *   index  5     : 21               Nova
+ *   index  6     : device id        (captured: 0F)
+ *   index  7     : message type     (captured: 00 = current program dump)
+ *   index  8     : unknown          (captured: 09) - not part of the name, meaning not yet known
+ *   index  9..   : payload          (current program dump: 286 bytes = 16 bytes program name + 270 bytes data)
+ *                  program name: index 9..24, 0x19 is a blank (shown as '_' on the Nova display)
+ *   last         : F7               sysex end
+ * </pre>
+ * TODO - verify the parts marked 'unverified' with more captures (program dump, dump requests, ...)
  */
 class SysexMessage {
     enum Type {
-        // (write) requests to A Station - with payload
-        CURRENT_PROGRAM_DUMP((byte) 0x00, 128),
-        PROGRAM_DUMP((byte) 0x01, 128),
-        // not (yet) used/supported
-        //PROGRAM_PAIR_DUMP((byte) 0x02, 256),
-        //GLOBAL_DATA_DUMP((byte) 0x03, 256),
-        // (read) requests to A Station - no payload
+        // verified: captured from the Nova
+        CURRENT_PROGRAM_DUMP((byte) 0x00, 286),
+        // unverified: type values carried over from the A Station, payload size assumed equal to the current dump
+        PROGRAM_DUMP((byte) 0x01, 286),
         CURRENT_PROGRAM_DUMP_REQUEST((byte) 0x40),
         PROGRAM_DUMP_REQUEST((byte) 0x41),
-        // not (yet) used/supported
-        //PROGRAM_PAIR_DUMP_REQUEST((byte) 0x42),
-        //GLOBAL_DATA_DUMP_REQUEST((byte) 0x43)
         ;
 
         private static final Map<Byte, Type> typemap = Arrays.stream(values())
@@ -50,76 +57,67 @@ class SysexMessage {
         private final Type type;
         private final byte[] payload;
 
-        private byte controlByte;
-        private byte softwareVersion;
-        private byte versionIncrement;
-        private byte programBank;
-        private byte programNumber;
+        // unverified: 7F used as 'all devices', as on other Novation synths
+        private byte deviceId = DEVICE_ID_ALL;
+        // unverified: meaning unknown, captured current program dump has 0x09
+        private byte headerByte8;
 
         Builder(Type type) {
             this.type = type;
             payload = new byte[type.payloadSize];
             }
 
-        Builder withControlByte(byte value) {
-            controlByte = value;
+        Builder withDeviceId(byte value) {
+            deviceId = value;
             return this;
             }
 
-        Builder withSoftwareVersion(byte value) {
-            softwareVersion = value;
+        Builder withHeaderByte8(byte value) {
+            headerByte8 = value;
             return this;
             }
 
-        Builder withVersionIncrement(byte value) {
-            versionIncrement = value;
-            return this;
-            }
-
-        Builder withProgramBank(byte value) {
-            programBank = value;
-            return this;
-            }
-
-        Builder withProgramNumber(byte value) {
-            programNumber = value;
-            return this;
-            }
-
-        Builder withPayload(int index, byte value) {
-            if (index >= payload.length) {
-                throw new IllegalStateException("payload out of boundary ! Type = " + type + ", index = " + index);
-                }
-            payload[index] = value;
-            return this;
-            }
+//        Builder withPayload(int index, byte value) {
+//            if (index >= payload.length) {
+//                throw new IllegalStateException("payload out of boundary ! Type = " + type + ", index = " + index);
+//                }
+//            payload[index] = value;
+//            return this;
+//            }
 
         SysexMessage build() {
             return new SysexMessage(this);
             }
         }
 
+    private static final byte DEVICE_ID_ALL = (byte) 0x7F;
+
     private static final byte[] START_SEQUENCE = new byte[]{
         (byte) 0xF0,    // Sysex start
         (byte) 0x00,    // Novation ID1
         (byte) 0x20,    // Novation ID2
         (byte) 0x29,    // Novation ID3
-        (byte) 0x01,    // DeviceType
-        (byte) 0x40,    // A Station
-        (byte) 0x7F,    // Sysex channel (7F or current receive channel)
+        (byte) 0x01,    // DeviceType (synth)
+        (byte) 0x21,    // Nova
+        (byte) 0x00,    // device id
         (byte) 0x00,    // message type
-        (byte) 0x00,    // control byte
-        (byte) 0x00,    // Software version
-        (byte) 0x00,    // Version increment
-        (byte) 0x00,    // program bank
-        (byte) 0x00     // program number
+        (byte) 0x00     // unknown (header byte 8)
         };
+
+    // number of leading bytes identifying a Nova message (sysex start up to and including the Nova byte)
+    private static final int ID_LENGTH = 6;
+    private static final int INDEX_DEVICE_ID = 6;
+    private static final int INDEX_TYPE = 7;
+    private static final int INDEX_HEADER_BYTE_8 = 8;
+
+    // program name: first bytes of a program dump payload
+    private static final int NAME_LENGTH = 16;
+    // character used by the Nova for a blank in the program name (shown as '_' on the display)
+    private static final byte NAME_BLANK = (byte) 0x19;
 
     private static final byte[] END_SEQUENCE = new byte[]{
         (byte) 0xF7    // Sysex end
         };
-
-    private final int INDEX_TYPE = 7;
 
     private final byte[] bytes;
     private final Type type;
@@ -137,12 +135,9 @@ class SysexMessage {
         for (byte b : END_SEQUENCE) {
             bytes[index++] = b;
             }
+        bytes[INDEX_DEVICE_ID] = builder.deviceId;
         bytes[INDEX_TYPE] = builder.type.typeValue;
-        bytes[8] = builder.controlByte;
-        bytes[9] = builder.softwareVersion;
-        bytes[10] = builder.versionIncrement;
-        bytes[11] = builder.programBank;
-        bytes[12] = builder.programNumber;
+        bytes[INDEX_HEADER_BYTE_8] = builder.headerByte8;
         validate(bytes);
         }
 
@@ -170,39 +165,43 @@ class SysexMessage {
         return Arrays.copyOfRange(bytes, START_SEQUENCE.length, bytes.length - END_SEQUENCE.length);
         }
 
-    byte getSoftwareVersion() {
-        return bytes[9];
+    byte getDeviceId() {
+        return bytes[INDEX_DEVICE_ID];
         }
 
-    byte getVersionIncrement() {
-        return bytes[10];
+    byte getHeaderByte8() {
+        return bytes[INDEX_HEADER_BYTE_8];
         }
 
-    byte getProgramBank() {
-        return bytes[11];
+    // get the program name (program dumps only), trailing blanks removed
+    String getName() {
+        if (type != Type.CURRENT_PROGRAM_DUMP && type != Type.PROGRAM_DUMP) {
+            throw new IllegalStateException("no program name in message type " + type);
+            }
+        StringBuilder name = new StringBuilder();
+        for (int i = 0; i < NAME_LENGTH; i++) {
+            byte b = bytes[START_SEQUENCE.length + i];
+            name.append(b == NAME_BLANK ? ' ' : (b >= 0x20 && b < 0x7F) ? (char) b : '?');
+            }
+        return name.toString().replaceAll("\\s+$", "");
         }
-
-    byte getProgramNumber() {
-        return bytes[12];
-        }
-
-//    String getFullVersion() {
-//        byte softwareVersion = getSoftwareVersion();
-//        int major = softwareVersion >> 3;
-//        int minor = softwareVersion & 0x7;
-//        return major + "." + minor + "." + String.format("%02d", getVersionIncrement());
-//        }
 
     private byte[] validate(byte[] bytes) {
+        if (bytes.length < START_SEQUENCE.length + END_SEQUENCE.length) {
+            throw new IllegalStateException("Message too short: " + bytes.length + " bytes");
+            }
+        if (!arrayEquals(bytes, 0, ID_LENGTH, START_SEQUENCE, 0, ID_LENGTH)) {
+            throw new IllegalStateException("Invalid start sequence");
+            }
         SysexMessage.Type type = Type.typemap.get(bytes[INDEX_TYPE]);
+        if (type == null) {
+            throw new IllegalStateException("Unknown message type " + bytes[INDEX_TYPE]);
+            }
         // validate length
         int expectedLength = START_SEQUENCE.length + type.payloadSize + END_SEQUENCE.length;
         int actualLength = bytes.length;
         if (actualLength != expectedLength) {
             throw new IllegalStateException("Invalid message length for type " + type + ", expected " + expectedLength + ", but was " + actualLength);
-            }
-        if (!arrayEquals(bytes, 0, 6, START_SEQUENCE, 0, 6)) {
-            throw new IllegalStateException("Invalid start sequence");
             }
         if (!arrayEquals(bytes, actualLength - END_SEQUENCE.length, actualLength, END_SEQUENCE, 0, END_SEQUENCE.length)) {
             throw new IllegalStateException("Invalid end sequence");
@@ -210,7 +209,7 @@ class SysexMessage {
         return bytes;
         }
 
-    private boolean arrayEquals(byte[] bytes1, int from1, int to1, byte[] bytes2, int from2, int to2) 
+    private boolean arrayEquals(byte[] bytes1, int from1, int to1, byte[] bytes2, int from2, int to2)
         {
         if (to1 >= from1 &&
             to2 >= from2 &&
@@ -223,7 +222,7 @@ class SysexMessage {
             return true;
             }
         else return false;
-                        
+
         //return Arrays.equals(bytes1, from1, to1, bytes2, from2, to2);
         }
     }

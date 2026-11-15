@@ -25,17 +25,21 @@ public class NovationNova extends Synth {
     private static final String[] BANKS = Boundaries.BANKS.getValues();
     private static final String[] PATCHES = Boundaries.PATCH_NUMBERS.getValues();
     private static final String PATCH_NAME_UNDEFINED = "Untitled";
-    private static final String KEY_PATCH_NAME = "name";
+    static final String KEY_PATCH_NAME = "name";
+    static final int PATCH_NAME_LENGTH = 16;
     private static final String KEY_BANK = "bank";
     private static final String KEY_PATCH_NUMBER = "number";
-    private static final String KEY_SOFTWARE_VERSION = "swversion";
-    private static final String KEY_VERSION_INCREMENT = "swversionincrement";
+    // not (yet) used: Nova dump header has no software version (unlike the A Station)
+//    private static final String KEY_SOFTWARE_VERSION = "swversion";
+//    private static final String KEY_VERSION_INCREMENT = "swversionincrement";
     // not (yet) used, should become used in (future) devicePanel
     //private static final String KEY_FULL_VERSION = "swversionstring";
 
     public NovationNova() {
         // build UI
         new UIBuilder(this).build();
+
+        model.set(KEY_PATCH_NAME, PATCH_NAME_UNDEFINED);
 
         loadDefaults();
 
@@ -60,10 +64,22 @@ public class NovationNova extends Synth {
 
     @Override
     public String getPatchName(Model model) {
-        // TODO - revise, code from astation
-        int bank = model.get(KEY_BANK);
-        int patch = model.get(KEY_PATCH_NUMBER);
-        return createPatchName(bank, patch).orElse(PATCH_NAME_UNDEFINED);
+        return model.get(KEY_PATCH_NAME, PATCH_NAME_UNDEFINED);
+        }
+
+    @Override
+    public String revisePatchName(String name) {
+        // the Nova stores 16 (ASCII) characters for the program name
+        name = super.revisePatchName(name);  // trim first time
+        if (name.length() > PATCH_NAME_LENGTH)
+            name = name.substring(0, PATCH_NAME_LENGTH);
+        StringBuilder nameb = new StringBuilder(name);
+        for (int i = 0; i < nameb.length(); i++) {
+            char c = nameb.charAt(i);
+            if (c < 32 || c > 126)
+                nameb.setCharAt(i, ' ');
+            }
+        return super.revisePatchName(nameb.toString());  // trim again
         }
 
     @Override
@@ -151,11 +167,8 @@ public class NovationNova extends Synth {
         // TODO - revise, code from astation
         try {
             SysexMessage message = SysexMessage.parse(data);
-            model.set(KEY_SOFTWARE_VERSION, message.getSoftwareVersion());
-            model.set(KEY_VERSION_INCREMENT, message.getVersionIncrement());
-            //System.out.println("version:" + message.getFullVersion());
-            //model.set(KEY_FULL_VERSION, message.getFullVersion());
-            // update bank + program
+            // TODO - Nova dump header seemingly has no software version (unlike the A Station);
+            // find out if the Nova exposes it elsewhere
             SysexMessage.Type type = message.getType();
             switch (type) {
             case CURRENT_PROGRAM_DUMP:
@@ -175,19 +188,9 @@ public class NovationNova extends Synth {
         // TODO - revise, code from astation
         if (tempModel == null)
             tempModel = model;
-        // only use tempModel for retrieval of bank & patchnumber !
-        byte programBank = (byte) (toWorkingMemory ? 0 : tempModel.get(KEY_BANK) + 1);
-        byte programNumber = (byte) (toWorkingMemory ? 0 : tempModel.get(KEY_PATCH_NUMBER));
-        byte controlByte = (byte) (toWorkingMemory ? 0 : 1);
-        // .. and use the "synth-model" for all real patch data !
-        Model synthModel = model;
+        // TODO - Nova: find out where bank & patch number go in a program dump (not in the header, as on the A Station)
         SysexMessage.Type type = toWorkingMemory ? CURRENT_PROGRAM_DUMP : PROGRAM_DUMP;
-        SysexMessage.Builder builder = new SysexMessage.Builder(type)
-            .withControlByte(controlByte)
-            .withProgramBank(programBank)
-            .withProgramNumber(programNumber)
-            .withSoftwareVersion((byte) synthModel.get(KEY_SOFTWARE_VERSION))
-            .withVersionIncrement((byte) synthModel.get(KEY_VERSION_INCREMENT));
+        SysexMessage.Builder builder = new SysexMessage.Builder(type);
         // TODO - revisit for nova
 //        for (int byteIndex = 0; byteIndex < type.getPayloadSize(); ++byteIndex) {
 //            Optional<Convertor> convertor = Convertors.getByIndex(byteIndex);
@@ -237,9 +240,8 @@ public class NovationNova extends Synth {
     @Override
     public byte[] requestDump(Model tempModel) {
         // TODO - revise, code from astation
+        // TODO - Nova: request type unverified, and where to put bank & patch number is unknown
         return new SysexMessage.Builder(PROGRAM_DUMP_REQUEST)
-            .withProgramBank((byte) (1 + tempModel.get(KEY_BANK))) // 1..4 (while in model: 0..3))
-            .withProgramNumber((byte) (tempModel.get(KEY_PATCH_NUMBER)))
             .build().getBytes();
         }
 
@@ -358,15 +360,11 @@ public class NovationNova extends Synth {
 
     private int handleProgramDump(SysexMessage message) {
         // TODO - revise, code from astation
-        byte programBank = message.getProgramBank();    // 1..4
-        byte programNumber = message.getProgramNumber();  // 0..99
-        if (programBank >= 1 && programBank <= 4) {
-            updateModel(model, programBank - 1 /* 0..3 in model */, programNumber);
-            } else {
-            // explicitly reset bank/number
-            // this way we make sure the UI does not show any patch number when there is none exposed by the synth
-            updateModel(model, -1, -1);
-            }
+        // TODO - Nova: the dump header carries no bank/patch number (unlike the A Station), so reset them for now.
+        // this way we make sure the UI does not show any patch number when there is none exposed by the synth
+        updateModel(model, -1, -1);
+        // program name
+        model.set(KEY_PATCH_NAME, revisePatchName(message.getName()));
         // update sound parameter values
         byte[] payload = message.getPayload();
         for (int i = 0; i < payload.length; ++i) {
@@ -390,8 +388,6 @@ public class NovationNova extends Synth {
         modelPatch = validateModelPatch(modelPatch);
         modelToUpdate.set(KEY_BANK, modelBank); // 0..3 in model
         modelToUpdate.set(KEY_PATCH_NUMBER, modelPatch);
-        // also update patch_name in the model, wrt consistency
-        modelToUpdate.set(KEY_PATCH_NAME, createPatchName(modelBank, modelPatch).orElse(PATCH_NAME_UNDEFINED));
         return modelToUpdate;
         }
 
@@ -433,8 +429,8 @@ public class NovationNova extends Synth {
      */
     private void initUnusedModelItems() {
         // TODO - revise, code from astation
-        model.setMinMax(KEY_SOFTWARE_VERSION, 0, 127);
-        model.setMinMax(KEY_VERSION_INCREMENT, 0, 127);
+//        model.setMinMax(KEY_SOFTWARE_VERSION, 0, 127);
+//        model.setMinMax(KEY_VERSION_INCREMENT, 0, 127);
         //
 //        model.setMinMax(Mappings.OSC_SELECT.getKey(), 0, 2);
 //        model.setMinMax(Mappings.PWM_SOURCE.getKey(), 0, 1);
