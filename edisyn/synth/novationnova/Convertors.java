@@ -22,8 +22,8 @@ import static edisyn.synth.novationnova.Mappings.*;
  */
 class Convertors {
     // get convertor for a given (Edisyn model) key, Optional.empty if none
-    static Optional<Convertor> getByKey(String key) {
-        return BY_KEY.containsKey(key) ? Optional.of(BY_KEY.get(key)) : Optional.empty();
+    static List<Convertor> getByKey(String key) {
+        return BY_KEY.containsKey(key) ? BY_KEY.get(key) : Collections.emptyList();
         }
 
     // get convertor for a given (MIDI SysEx dataDump) byteIndex, Optional.empty if none
@@ -41,16 +41,16 @@ class Convertors {
         return BY_NRPN.containsKey(nrpn) ? Optional.of(BY_NRPN.get(nrpn)) : Optional.empty();
         }
 
-    private static final Map<String, Convertor> BY_KEY = buildKeyMap();
+    private static final Map<String, List<Convertor>> BY_KEY = buildKeyMap();
     private static final Map<Integer, Convertor> BY_INDEX = buildIndexMap();
     private static final Map<Integer, Convertor> BY_CC = buildCCMap();
     private static final Map<Integer, Convertor> BY_NRPN = buildNRPNMap();
 
-    private static Map<String, Convertor> buildKeyMap() {
+    private static Map<String, List<Convertor>> buildKeyMap() {
         return Collections.unmodifiableMap(Stream.of(Mappings.values())
             .collect(Collectors.toMap(
                     Mappings::getKey,
-                    Mappings::getConvertor,
+                    Mappings::getConvertors,
                     (convertor1, convertor2) -> {
                         if (convertor1 != convertor2) {
                             throw new IllegalStateException("Cannot assign different convertors to the same key.");
@@ -62,7 +62,8 @@ class Convertors {
 
     private static Map<Integer, Convertor> buildIndexMap() {
         return Collections.unmodifiableMap(Stream.of(Mappings.values())
-            .map(Mappings::getConvertor)
+            .map(Mappings::getConvertors)
+            .flatMap(Collection::stream)
             .filter(convertor -> convertor.getByteIndex().isPresent())
             .collect(Collectors.toMap(
                     convertor -> convertor.getByteIndex().getAsInt(),
@@ -78,7 +79,8 @@ class Convertors {
 
     private static Map<Integer, Convertor> buildCCMap() {
         return Collections.unmodifiableMap(Stream.of(Mappings.values())
-            .map(Mappings::getConvertor)
+            .map(Mappings::getConvertors)
+            .flatMap(Collection::stream)
             .filter(convertor -> convertor.getCC().isPresent())
             .collect(Collectors.toMap(
                     convertor -> convertor.getCC().getAsInt(),
@@ -94,7 +96,8 @@ class Convertors {
 
     private static Map<Integer, Convertor> buildNRPNMap() {
         return Collections.unmodifiableMap(Stream.of(Mappings.values())
-            .map(Mappings::getConvertor)
+            .map(Mappings::getConvertors)
+            .flatMap(Collection::stream)
             .filter(convertor -> convertor.getNRPN().isPresent())
             .collect(Collectors.toMap(
                     convertor -> convertor.getNRPN().getAsInt(),
@@ -151,36 +154,36 @@ class Convertors {
                 }
 
             @Override
-                public int toSynth(Model model, String key) {
+                public OptionalInt toSynth(Model model, String key) {
                 if (key.equals(OSC1_WAVEFORM.getKey())) {
-                    return model.get(key);
+                    return OptionalInt.of(model.get(key));
                 } else if (key.equals(OSC2_WAVEFORM.getKey())) {
-                    return model.get(key) + 10;
+                    return OptionalInt.of(model.get(key) + 10);
                 } else if (key.equals(OSC3_WAVEFORM.getKey())) {
-                    return model.get(key) + 20;
+                    return OptionalInt.of(model.get(key) + 20);
                 } else if (key.equals(OSC1_OCTAVE.getKey())) {
-                    return model.get(key) + 30;
+                    return OptionalInt.of(model.get(key) + 30);
                 } else if (key.equals(OSC2_OCTAVE.getKey())) {
-                    return model.get(key) + 35;
+                    return OptionalInt.of(model.get(key) + 35);
                 } else if (key.equals(OSC3_OCTAVE.getKey())) {
-                    return model.get(key) + 40;
+                    return OptionalInt.of(model.get(key) + 40);
                 } else if (key.equals(OSC1_SEMITONE.getKey())) {
-                    return model.get(key) + 45;
+                    return OptionalInt.of(model.get(key) + 45);
                 } else if (key.equals(OSC2_SEMITONE.getKey())) {
-                    return model.get(key) + 70;
+                    return OptionalInt.of(model.get(key) + 70);
                 } else if (key.equals(OSC3_SEMITONE.getKey())) {
-                    return model.get(key) + 95;
+                    return OptionalInt.of(model.get(key) + 95);
                 } else if (key.equals(PORTAMENTO_TYPE.getKey())) {
-                    return model.get(key) + 120;
+                    return OptionalInt.of(model.get(key) + 120);
                 } else if (key.equals(PORTAMENTO_MODE.getKey())) {
-                    return model.get(key) + 122;
+                    return OptionalInt.of(model.get(key) + 122);
                 } else if (key.equals(LFO1_DELAY_TRIGGER.getKey())) {
-                    return model.get(key) + 124;
+                    return OptionalInt.of(model.get(key) + 124);
                 } else if (key.equals(LFO2_DELAY_TRIGGER.getKey())) {
-                    return model.get(key) + 126;
+                    return OptionalInt.of(model.get(key) + 126);
                 } else
                     System.out.println("#000?" + key);
-                return 0;
+                return OptionalInt.empty();
                 }
             },
         PACKED_001(null, null, 1) {
@@ -245,23 +248,23 @@ class Convertors {
             }
 
             @Override
-            public int toSynth(Model model, String key) {
+            public OptionalInt toSynth(Model model, String key) {
                 if (key.equals(FILTER_SLOPE.getKey())) {
-                    return model.get(key);
+                    return OptionalInt.of(model.get(key));
                 } else if (key.equals(FILTER_TYPE.getKey())) {
-                    return model.get(key) + 3;
+                    return OptionalInt.of(model.get(key) + 3);
                 } else if (key.equals(LFO1_WAVEFORM.getKey())) {
-                    return model.get(key) + 16;
+                    return OptionalInt.of(model.get(key) + 16);
                 } else if (key.equals(LFO2_WAVEFORM.getKey())) {
-                    return model.get(key) + 20;
+                    return OptionalInt.of(model.get(key) + 20);
                 } else if (key.equals(LFO1_TRIGGER.getKey())) {
-                    return model.get(key) + 24;
+                    return OptionalInt.of(model.get(key) + 24);
                 } else if (key.equals(LFO2_TRIGGER.getKey())) {
-                    return model.get(key) + 26;
+                    return OptionalInt.of(model.get(key) + 26);
                 } else if (key.equals(LFO1_RANGE.getKey())) {
-                    return model.get(key) + 28;
+                    return OptionalInt.of(model.get(key) + 28);
                 } else if (key.equals(LFO2_RANGE.getKey())) {
-                    return model.get(key) + 31;
+                    return OptionalInt.of(model.get(key) + 31);
                 } else if (key.equals(ENVELOPE1_TRIGGER.getKey())
                         || key.equals(ENVELOPE2_TRIGGER.getKey())
                         || key.equals(ENVELOPE3_TRIGGER.getKey())
@@ -270,38 +273,38 @@ class Convertors {
                             (model.get(ENVELOPE1_TRIGGER.getKey()) << 2)
                             | (model.get(ENVELOPE2_TRIGGER.getKey()) << 1)
                             | (model.get(ENVELOPE3_TRIGGER.getKey()));
-                    return aggregatedValue + 34;
+                    return OptionalInt.of(aggregatedValue + 34);
                 } else if (key.equals(GLIDE_TYPE.getKey())) {
-                    return model.get(key) + 42;
+                    return OptionalInt.of(model.get(key) + 42);
                 } else if (key.equals(CHORUS_TYPE.getKey())) {
-                    return model.get(key) + 52;
+                    return OptionalInt.of(model.get(key) + 52);
                 } else if (key.equals(PANNING_EFFECT_TYPE.getKey())) {
-                    return model.get(key) + 55;
+                    return OptionalInt.of(model.get(key) + 55);
                 } else if (key.equals(ARP_CONSTANT_PITCH.getKey())) {
-                    return model.get(key) + 70;
+                    return OptionalInt.of(model.get(key) + 70);
                 } else if (key.equals(ARP_ON_OFF.getKey())) {
-                    return model.get(key) + 72;
+                    return OptionalInt.of(model.get(key) + 72);
                 } else if (key.equals(ARP_KEY_SYNC.getKey())) {
-                    return model.get(key) + 74;
+                    return OptionalInt.of(model.get(key) + 74);
                 } else if (key.equals(ARP_PATTERN_BANK.getKey())) {
-                    return model.get(key) + 76;
+                    return OptionalInt.of(model.get(key) + 76);
                 } else if (key.equals(ARP_LATCH_TYPE.getKey())) {
-                    return model.get(key) + 79;
+                    return OptionalInt.of(model.get(key) + 79);
                 } else if (key.equals(ARP_QUANTIZE.getKey())) {
-                    return model.get(key) + 81;
+                    return OptionalInt.of(model.get(key) + 81);
                 } else if (key.equals(ARP_VELOCITY.getKey())) {
-                    return model.get(key) + 86;
+                    return OptionalInt.of(model.get(key) + 86);
                 } else if (key.equals(ARP_MUTE.getKey())) {
-                    return model.get(key) + 90;
+                    return OptionalInt.of(model.get(key) + 90);
                 } else if (key.equals(ARP_REALTIME_TRANSPOSE.getKey())) {
-                    return model.get(key) + 92;
+                    return OptionalInt.of(model.get(key) + 92);
                 } else if (key.equals(ARP_OUTPUT.getKey())) {
-                    return model.get(key) + 102;
+                    return OptionalInt.of(model.get(key) + 102);
                 } else if (key.equals(ARP_FILL_IN.getKey())) {
-                    return model.get(key) + 122;
+                    return OptionalInt.of(model.get(key) + 122);
                 } else
                     System.out.println("#001?" + key);
-                return 0;
+                return OptionalInt.empty();
             }
         },
         PACKED_084(null, null, 84) {
@@ -324,20 +327,20 @@ class Convertors {
             }
 
             @Override
-            public int toSynth (Model model, String key){
+            public OptionalInt toSynth (Model model, String key){
                 if (key.equals(OSC1_BENDWHEEL_AMOUNT.getKey())) {
-                    return model.get(key);
+                    return OptionalInt.of(model.get(key));
                 } else if (key.equals(OSC2_BENDWHEEL_AMOUNT.getKey())) {
-                    return model.get(key) + 25;
+                    return OptionalInt.of(model.get(key) + 25);
                 } else if (key.equals(OSC3_BENDWHEEL_AMOUNT.getKey())) {
-                    return model.get(key) + 50;
+                    return OptionalInt.of(model.get(key) + 50);
                 } else if (key.equals(OSC_MODE.getKey())) {
-                    return model.get(key) + 84;
+                    return OptionalInt.of(model.get(key) + 84);
                 } else if (key.equals(POLYPHONY_MODE.getKey())) {
-                    return model.get(key) + 86;
+                    return OptionalInt.of(model.get(key) + 86);
                 }
                     System.out.println("#084?" + key);
-                return 0;
+                return OptionalInt.empty();
             }
         },
         PACKED_100(null, null, 100) {
@@ -371,27 +374,26 @@ class Convertors {
             }
 
             @Override
-            public int toSynth (Model model, String key){
+            public OptionalInt toSynth (Model model, String key){
                 if (key.equals(DELAY_TIME_SYNC.getKey())) {
-                    return model.get(key);
+                    return OptionalInt.of(model.get(key));
                 } else if (key.equals(CONSTANT_GATE.getKey())) {
-                    return model.get(key) + 79;
+                    return OptionalInt.of(model.get(key) + 79);
                     // TODO - verify/fix next (on/off/voices)
                 } else if (key.equals(UNISON_VOICES.getKey())) {
-                    return model.get(key) + 83;
+                    return OptionalInt.of(model.get(key) + 83);
                 } else if (key.equals(DCO_VCO_MODE.getKey())) {
-                    return model.get(key) + 92;
+                    return OptionalInt.of(model.get(key) + 92);
                 } else if (key.equals(PANNING_EFFECT_ON_OFF.getKey())) {
-                    return model.get(key) + 100;
+                    return OptionalInt.of(model.get(key) + 100);
                 } else if (key.equals(FILTER_SPECIAL_WIDTH.getKey())) {
-                    return model.get(key) + 102;
+                    return OptionalInt.of(model.get(key) + 102);
                 } else if (key.equals(DELAY_RATIO.getKey())) {
-                    // TODO - fix
-                    // part2 of delay ratio, currently ignored
-                    return model.get(key) -11 + 110;
+                    // part2 of delay ratio (handling values >= 11), other part found in PACKED_109
+                    return (model.get(key) >= 11) ? OptionalInt.of(model.get(key) -11 + 110) : OptionalInt.empty();
                 }
                 System.out.println("#100?" + key);
-                return 0;
+                return OptionalInt.empty();
             }
         },
         PACKED_109(null, null, 109) {
@@ -412,16 +414,17 @@ class Convertors {
             }
 
             @Override
-            public int toSynth (Model model, String key) {
+            public OptionalInt toSynth (Model model, String key) {
                 if (key.equals(ARP_OCTAVES.getKey())) {
-                    return model.get(key) + 1;
+                    return OptionalInt.of(model.get(key) + 1);
                 } else if (key.equals(ARP_GATE_TIME.getKey())) {
-                    return model.get(key) + 5;
+                    return OptionalInt.of(model.get(key) + 5);
                 } else if (key.equals(DELAY_RATIO.getKey())) {
-                    return model.get(key) + 96;
+                    // part1 of delay ratio (handling values < 11), other part found in PACKED_100
+                    return (model.get(key) < 11) ? OptionalInt.of(model.get(key) + 96) : OptionalInt.empty();
                 }
                 System.out.println("#109?" + key);
-                return 0;
+                return OptionalInt.empty();
             }
         },
         PACKED_110(null, null, 110) {
@@ -442,18 +445,18 @@ class Convertors {
             }
 
             @Override
-            public int toSynth (Model model, String key){
+            public OptionalInt toSynth (Model model, String key){
                 if (key.equals(ARP_SPEED_SYNC.getKey())) {
-                    return model.get(key);
+                    return OptionalInt.of(model.get(key));
                 } else if (key.equals(LFO1_SPEED_SYNC.getKey())) {
-                    return model.get(key) + 40;
+                    return OptionalInt.of(model.get(key) + 40);
                 } else if (key.equals(ARP_OUTPUT_RANGING.getKey())) {
-                    return model.get(key) + 78;
+                    return OptionalInt.of(model.get(key) + 78);
                 } else if (key.equals(LFO2_SPEED_SYNC.getKey())) {
-                    return model.get(key) + 80;
+                    return OptionalInt.of(model.get(key) + 80);
                 }
                 System.out.println("#110?" + key);
-                return 0;
+                return OptionalInt.empty();
             }
         },
         PACKED_113(null, null, 113) {
@@ -479,25 +482,25 @@ class Convertors {
             }
 
             @Override
-            public int toSynth (Model model, String key){
+            public OptionalInt toSynth (Model model, String key){
                 if (key.equals(POLYPHONY_CONFIG.getKey())) {
-                    return model.get(key) + 1;
+                    return OptionalInt.of(model.get(key) + 1);
                 } else if (key.equals(VOCODER_SIBILANCE_TYPE.getKey())) {
-                    return model.get(key) + 16;
+                    return OptionalInt.of(model.get(key) + 16);
                 } else if (key.equals(VOCODER_INPUT.getKey())) {
-                    return model.get(key) + 18;
+                    return OptionalInt.of(model.get(key) + 18);
                 } else if (key.equals(EFFECTS_CONFIG.getKey())) {
-                    return model.get(key) + 36;
+                    return OptionalInt.of(model.get(key) + 36);
                 } else if (key.equals(EFFECTS_INPUT.getKey())) {
-                    return model.get(key) + 71;
+                    return OptionalInt.of(model.get(key) + 71);
                 } else if (key.equals(VOCODER_SIBILANCE_LEVEL.getKey())) {
-                    return model.get(key) + 96;
+                    return OptionalInt.of(model.get(key) + 96);
                 } else if (key.equals(VOCODER_WIDTH.getKey())) {
-                    return model.get(key) + 112;
+                    return OptionalInt.of(model.get(key) + 112);
                 }
                 // TODO
                 System.out.println("#113?" + key);
-                return 0;
+                return OptionalInt.empty();
             }
         },
         PACKED_CC_100(null, 100, null) {
@@ -512,10 +515,10 @@ class Convertors {
             }
 
             @Override
-            public int toSynth (Model model, String key){
+            public OptionalInt toSynth (Model model, String key){
                 int erLevel = model.get(REVERB_EARLY_REFLECTION.getKey());
                 int reverbType = model.get(REVERB_TYPE.getKey());
-                return (erLevel) | (reverbType << 3);
+                return OptionalInt.of((erLevel) | (reverbType << 3));
             }
         };
 
@@ -562,9 +565,9 @@ class Convertors {
             }
 
             @Override
-            public int toSynth(Model model, String key) {
+            public OptionalInt toSynth(Model model, String key) {
                 int modelValue = model.get(ARP_LATCH.getKey());
-                return modelValue == -1 ? 0 : modelValue * 127;
+                return OptionalInt.of(modelValue == -1 ? 0 : modelValue * 127);
             }
         }
 }

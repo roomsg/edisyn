@@ -18,7 +18,7 @@ interface Convertor {
     void toModel(Model model, int value);
 
     // extract value from model (to be used in CC, NRPN or byteIndex).
-    int toSynth(Model model, String key);
+    OptionalInt toSynth(Model model, String key);
 
     // get (MIDI-SysEx) byteIndex
     OptionalInt getByteIndex();
@@ -58,8 +58,8 @@ interface Convertor {
         }
 
         @Override
-        public int toSynth(Model model, String key) {
-            return model.get(key);
+        public OptionalInt toSynth(Model model, String key) {
+            return OptionalInt.of(model.get(key));
         }
 
         @Override

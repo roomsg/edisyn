@@ -1,7 +1,6 @@
 package edisyn.synth.novationnova;
 
-import java.util.Locale;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Enumeration containing all available synth/program parameters and their so-called 'mappings'.
@@ -344,15 +343,14 @@ enum Mappings {
     DELAY_FEEDBACK(null, 102, null),
     DELAY_HF_DAMP(null, 103, null),
     DELAY_STEREO_WIDTH(null, null, 101),
-    // TODO - also partly in PACKED_100 ?!?! guess this won't just work out of the box
-    DELAY_RATIO(Convertors.Packed.PACKED_109, Boundaries.DELAY_RATIO),
+    // DELAY RATIO: the full range is spread over 2 (!) packed convertors
+    DELAY_RATIO(Arrays.asList(Convertors.Packed.PACKED_109, Convertors.Packed.PACKED_100), Boundaries.DELAY_RATIO),
     ////
     // Effects - chorus/flanger
     ////
     CHORUS_SEND_LEVEL(null, 93, null),
     CHORUS_TYPE(Convertors.Packed.PACKED_001, Boundaries.CHORUS_TYPES),
     CHORUS_MODWHEEL_DEPTH(null, 94, null, Boundaries.CENTRIC_127),
-//    CHORUS_RATE_SYNC(113, null, null, Boundaries.SYNC_RATES),
     CHORUS_RATE_NON_SYNC(null, 87, null),
     CHORUS_MOD_DEPTH(null, 88, null),
     CHORUS_FEEDBACK(null, 89, null, Boundaries.CENTRIC_127),
@@ -416,7 +414,7 @@ enum Mappings {
     // key as used in the Edisyn Synth Model, deduced from enum name, made compliant with Edisyn naming conventions
     private final String key;
     // Convertor
-    private final Convertor convertor;
+    private final List<Convertor> convertors;
     // Restrictions: defining boundaries on the data in terms of min or max value, or listing possible values (and string representation)
     private final Boundaries boundaries;
 
@@ -426,15 +424,21 @@ enum Mappings {
 
     Mappings(Integer byteIndex, Integer cc, Integer nrpn, Boundaries boundaries) {
         this.key = extractKey(this);
-        this.convertor = new Convertor.Straight(key, byteIndex, cc, nrpn, boundaries);
+        this.convertors = Collections.singletonList(new Convertor.Straight(key, byteIndex, cc, nrpn, boundaries));
         this.boundaries = Objects.requireNonNull(boundaries);
         }
 
     Mappings(Convertor convertor, Boundaries boundaries) {
         this.key = extractKey(this);
-        this.convertor = Objects.requireNonNull(convertor);
+        this.convertors = Collections.singletonList(Objects.requireNonNull(convertor));
         this.boundaries = Objects.requireNonNull(boundaries);
         }
+
+    Mappings(List<Convertor> convertors, Boundaries boundaries) {
+        this.key = extractKey(this);
+        this.convertors = Objects.requireNonNull(convertors);
+        this.boundaries = Objects.requireNonNull(boundaries);
+    }
 
     /**
      * Find a mapping object by name & index
@@ -461,12 +465,12 @@ enum Mappings {
         }
 
     /**
-     * get convertor object (Edisyn data VS MIDI data)
+     * get convertor object(s) (Edisyn data VS MIDI data)
      *
      * @return convertor, non null
      */
-    public Convertor getConvertor() {
-        return convertor;
+    public List<Convertor> getConvertors() {
+        return convertors;
         }
 
     /**

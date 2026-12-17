@@ -215,20 +215,23 @@ public class NovationNova extends Synth {
 //
     @Override
     public Object[] emitAll(String key) {
-        Optional<Convertor> convertorOpt = Convertors.getByKey(key);
-        if (convertorOpt.isPresent()) {
-            Convertor convertor = convertorOpt.get();
+        List<Convertor> convertors = Convertors.getByKey(key);
+        for(Convertor convertor : convertors) {
             if (convertor.getCC().isPresent()) {
-                int value = convertor.toSynth(model, key);
-                return buildCC(getChannelOut(), convertor.getCC().getAsInt(), value);
+                OptionalInt optValue = convertor.toSynth(model, key);
+                if (optValue.isPresent())
+                    return buildCC(getChannelOut(), convertor.getCC().getAsInt(), optValue.getAsInt());
                 } else if (convertor.getNRPN().isPresent()) {
-                int value = convertor.toSynth(model, key) << 7;
-                return buildNRPN(getChannelOut(), convertor.getNRPN().getAsInt(), value);
+                OptionalInt optValue = convertor.toSynth(model, key);
+                if (optValue.isPresent()) {
+                    int value = optValue.getAsInt() << 7;
+                   return buildNRPN(getChannelOut(), convertor.getNRPN().getAsInt(), value);
                 }
             }
+        }
         System.err.println("Ignoring model key '" + key + "', since no convertor found");
         return super.emitAll(key);
-        }
+    }
 
     @Override
     public byte[] requestCurrentDump() {
